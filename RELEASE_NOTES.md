@@ -1,5 +1,15 @@
 # KeySwitch Release Notes
 
+## 0.3.1
+
+- Fixed `Ctrl+-` snippet shortcuts triggering an additional single-`Ctrl`
+  layout conversion when the modifier was released.
+- Reset the last-word buffer after successful snippet insertion.
+- Added regression coverage for asynchronous shortcut event ordering.
+- Added explicit case-preservation coverage for
+  `DrumSolo070589 -> ВкгьЫщдщ070589`.
+- 74 automated tests pass.
+
 ## 0.3.0
 
 This release turns KeySwitch into a usable standalone macOS app.

@@ -82,14 +82,18 @@ final class RuntimeCoordinator: ObservableObject {
             self?.routeHotkeyDetection(detection)
         }
         self.shortcutRegistrar.onShortcut = { [weak self] ownerId in
+            guard let self else {
+                return
+            }
+            self.hotkeyMonitor.suppressModifierTapForRegisteredShortcut()
             if ownerId == Self.upperCaseShortcutOwner {
-                self?.transformSelection(.upper)
+                self.transformSelection(.upper)
             } else if ownerId == Self.lowerCaseShortcutOwner {
-                self?.transformSelection(.lower)
+                self.transformSelection(.lower)
             } else if ownerId == Self.toggleCaseShortcutOwner {
-                self?.transformSelection(.toggle)
+                self.transformSelection(.toggle)
             } else {
-                self?.executeSnippet(id: ownerId)
+                self.executeSnippet(id: ownerId)
             }
         }
         reconcileGlobalShortcuts()
@@ -716,6 +720,10 @@ final class RuntimeCoordinator: ObservableObject {
             liveTextOperationsEnabled: liveTextOperationsEnabled
         )
         lastTextExecutionResult = result
+        if result.executed {
+            hotkeyMonitor.resetWordBuffer()
+            hotkeyMonitor.suppressModifierTapForRegisteredShortcut()
+        }
         auditEvents.append(
             AuditEvent(
                 id: "aud_snippet_\(UUID().uuidString)",

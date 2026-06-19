@@ -66,6 +66,12 @@ import Testing
     #expect(result.targetLayout == .en)
 }
 
+@Test func preservesEveryUppercaseLetterWhenConvertingLatinSnippetText() {
+    let result = LayoutConverter().toggleRuEnWithTarget("DrumSolo070589")
+    #expect(result.text == "ВкгьЫщдщ070589")
+    #expect(result.targetLayout == .ru)
+}
+
 @Test func selectionConvertsMultipleWordsAndPreservesWhitespace() {
     let result = LayoutConverter().toggleRuEnWithTarget("руддщ цщкдв")
     #expect(result.text == "hello world")

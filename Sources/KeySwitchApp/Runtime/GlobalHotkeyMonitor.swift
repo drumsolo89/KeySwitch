@@ -18,6 +18,7 @@ final class GlobalHotkeyMonitor: ObservableObject {
     private var previousFlags: CGEventFlags = []
     private var triggerModifier: ModifierKey = .control
     private var modifierTapDetector = ModifierTapDetector(target: .control)
+    private var suppressModifierTapUntilMilliseconds = 0
     private var wordBuffer = WordBuffer()
     private var wordBufferBundleIdentifier: String?
     private let secureInputDetector = SecureInputDetector()
@@ -98,7 +99,16 @@ final class GlobalHotkeyMonitor: ObservableObject {
         wordBufferSnapshot = wordBuffer.snapshot()
     }
 
-    fileprivate func handle(
+    func suppressModifierTapForRegisteredShortcut(durationMilliseconds: Int = 350) {
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        suppressModifierTapUntilMilliseconds = max(
+            suppressModifierTapUntilMilliseconds,
+            now + durationMilliseconds
+        )
+        modifierTapDetector = ModifierTapDetector(target: triggerModifier)
+    }
+
+    func handle(
         type: CGEventType,
         flags: CGEventFlags,
         characters: String?,
@@ -142,8 +152,7 @@ final class GlobalHotkeyMonitor: ObservableObject {
             if let detection = modifierTapDetector.ingest(
                 HotkeyInputEvent(phase: .keyDown, timestampMilliseconds: timestamp)
             ) {
-                lastDetection = detection
-                onDetection?(detection)
+                publish(detection, timestamp: timestamp)
             }
 
         default:
@@ -178,10 +187,17 @@ final class GlobalHotkeyMonitor: ObservableObject {
             if let detection = modifierTapDetector.ingest(
                 HotkeyInputEvent(phase: .modifierUp, modifier: modifier, timestampMilliseconds: timestamp)
             ) {
-                lastDetection = detection
-                onDetection?(detection)
+                publish(detection, timestamp: timestamp)
             }
         }
+    }
+
+    private func publish(_ detection: HotkeyDetection, timestamp: Int) {
+        guard timestamp > suppressModifierTapUntilMilliseconds else {
+            return
+        }
+        lastDetection = detection
+        onDetection?(detection)
     }
 
     private func flag(for modifier: ModifierKey) -> CGEventFlags {
