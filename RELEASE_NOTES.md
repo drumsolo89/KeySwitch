@@ -1,0 +1,46 @@
+# KeySwitch Release Notes
+
+## 0.3.0
+
+This release turns KeySwitch into a usable standalone macOS app.
+
+### Highlights
+
+- automatic startup with Launch at Login;
+- menu bar app with settings UI;
+- configurable hotkeys;
+- last-word and last-completed-word conversion;
+- selected text conversion;
+- case conversion;
+- hotkey snippets;
+- app and snippet-group rules;
+- password-safe behavior;
+- Keychain-backed storage for sensitive snippet bodies;
+- import/export of settings;
+- diagnostics and smoke-check views;
+- release packaging and verification flow.
+
+### Important behavior
+
+- KeySwitch works through system permissions.
+- Protected password fields and secure input contexts are intentionally blocked.
+- Sensitive snippet bodies are not exported in plain form.
+- The app is designed to be modular and extendable.
+
+### Validation
+
+- automated unit tests pass;
+- live smoke checks were performed on macOS;
+- the app can be installed and launched from startup.
+
+### Notes for GitHub publication
+
+For a public repository, keep the README focused on:
+
+- what the app does;
+- what it does not do;
+- macOS requirements;
+- build and test commands;
+- future roadmap.
+
+Do not publish private keys, tokens, personal settings archives, or machine-specific logs.
