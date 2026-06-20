@@ -45,6 +45,8 @@ struct SettingsRootView: View {
                 PasswordsSettingsView()
             case .transfer:
                 SettingsTransferView(runtimeCoordinator: runtimeCoordinator)
+            case .updates:
+                UpdatesSettingsView()
             case .permissions:
                 PermissionsSettingsView(runtimeCoordinator: runtimeCoordinator)
             case .diagnostics:
@@ -65,6 +67,7 @@ private enum SettingsSection: Hashable, CaseIterable, Identifiable {
     case applications
     case passwords
     case transfer
+    case updates
     case permissions
     case diagnostics
     case smoke
@@ -80,6 +83,7 @@ private enum SettingsSection: Hashable, CaseIterable, Identifiable {
         case .applications: "Приложения"
         case .passwords: "Пароли"
         case .transfer: "Импорт и экспорт"
+        case .updates: "Обновления"
         case .permissions: "Разрешения"
         case .diagnostics: "Диагностика"
         case .smoke: "Проверка"
@@ -95,9 +99,75 @@ private enum SettingsSection: Hashable, CaseIterable, Identifiable {
         case .applications: "app.badge"
         case .passwords: "key"
         case .transfer: "square.and.arrow.up.on.square"
+        case .updates: "arrow.triangle.2.circlepath"
         case .permissions: "lock.shield"
         case .diagnostics: "stethoscope"
         case .smoke: "checklist"
+        }
+    }
+}
+
+private struct UpdatesSettingsView: View {
+    @StateObject private var updateService = UpdateService()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Обновления")
+                .font(.largeTitle)
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
+                GridRow {
+                    Text("Установлена")
+                        .foregroundStyle(.secondary)
+                    Text(updateService.currentVersion)
+                }
+                GridRow {
+                    Text("Канал")
+                        .foregroundStyle(.secondary)
+                    Text("Стабильный · GitHub Releases")
+                }
+            }
+
+            updateStatus
+
+            HStack(spacing: 12) {
+                Button {
+                    updateService.check()
+                } label: {
+                    Label("Проверить", systemImage: "arrow.clockwise")
+                }
+                .disabled(updateService.state == .checking)
+
+                Button {
+                    updateService.openReleases()
+                } label: {
+                    Label("Открыть релизы", systemImage: "safari")
+                }
+            }
+            Spacer()
+        }
+        .padding(28)
+    }
+
+    @ViewBuilder
+    private var updateStatus: some View {
+        switch updateService.state {
+        case .idle:
+            EmptyView()
+        case .checking:
+            ProgressView("Проверка обновлений...")
+        case .upToDate:
+            Label("Установлена актуальная версия.", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        case .available(let version, let url):
+            HStack {
+                Label("Доступна версия \(version).", systemImage: "arrow.down.circle.fill")
+                Button("Открыть") {
+                    updateService.openRelease(url)
+                }
+            }
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -1237,7 +1307,9 @@ private struct PasswordsSettingsView: View {
                 "KeySwitch не хранит логины и пароли.",
                 systemImage: "lock.shield"
             )
-            Text("В защищенных полях конвертация и сниппеты блокируются. Автозаполнение и синхронизацию выполняет Apple Passwords.")
+            Text("KeySwitch запускается после входа в учетную запись macOS и не работает на системном экране входа.")
+                .foregroundStyle(.secondary)
+            Text("В защищенных полях конвертация и сниппеты блокируются. Автозаполнение и синхронизацию выполняет Apple Passwords без передачи секрета в KeySwitch или clipboard.")
                 .foregroundStyle(.secondary)
             Button("Открыть Apple Passwords") {
                 let candidates = [

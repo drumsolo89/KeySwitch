@@ -91,6 +91,39 @@ swift test
 swift run keyswitch
 ```
 
+## Install
+
+Local installation with stable signing and Launch at Login:
+
+```bash
+./scripts/keyswitch/install_app.sh
+```
+
+Create a user-facing DMG:
+
+```bash
+./scripts/keyswitch/package_dmg.sh
+```
+
+Open the DMG, move `KeySwitch.app` to `Applications`, and launch it. KeySwitch
+enables Launch at Login on first launch. If macOS requires approval, use
+`System Settings -> General -> Login Items`.
+
+## Updates
+
+The `Updates` settings screen checks the latest stable release in
+`drumsolo89/KeySwitch`. Public releases should contain a signed and notarized
+DMG, SHA-256 checksum, and release notes. Automatic installation through a
+Sparkle adapter is planned after Developer ID and a dedicated EdDSA update key
+are available; private keys are never stored in this repository.
+
+## Password boundary
+
+KeySwitch cannot run on the macOS login screen because the user application has
+not started yet. Conversion and snippets remain blocked in Secure Input and
+password fields; Apple Passwords handles password AutoFill. Non-secret usernames
+and templates can be inserted as snippets after login.
+
 ## Project structure
 
 - `Sources/KeySwitchCore` - layout conversion, hotkeys, rules, snippets, runtime models.

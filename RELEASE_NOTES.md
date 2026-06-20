@@ -1,5 +1,17 @@
 # KeySwitch Release Notes
 
+## 0.4.0
+
+- Добавлен пользовательский DMG с переносом приложения в `Applications`.
+- Installer больше не оставляет приложение остановленным при проблеме Launch
+  at Login: сначала запускает KeySwitch, затем регистрирует и проверяет startup.
+- Добавлена app icon pipeline и бренд-иконка KeySwitch.
+- В настройках появился отдельный модуль проверки обновлений через GitHub
+  Releases; сравнение версий покрыто unit tests.
+- Подготовлен Developer ID/notarization-ready release flow без секретов в repo.
+- Экран входа macOS остаётся недоступным: KeySwitch запускается только после
+  входа пользователя; password fields обслуживаются Apple Passwords.
+
 ## 0.3.5
 
 - Выделенный текст конвертируется отдельно по каждому слову:
