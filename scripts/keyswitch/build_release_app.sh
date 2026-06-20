@@ -10,6 +10,7 @@ BUNDLE="$DIST_DIR/KeySwitch.app"
 CONTENTS="$BUNDLE/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
+HELPERS="$CONTENTS/Helpers"
 SIGN_DIR="$HOME/Library/Application Support/KeySwitch/DevSigning"
 KEYCHAIN="$SIGN_DIR/keyswitch-dev.keychain-db"
 IDENTITY="KeySwitch Local Development"
@@ -25,17 +26,25 @@ cd "$APP_DIR"
 swift build -c release --disable-sandbox -j 1
 
 rm -rf "$BUNDLE"
-mkdir -p "$MACOS" "$RESOURCES"
+mkdir -p "$MACOS" "$RESOURCES" "$HELPERS"
 
 cp "$APP_DIR/.build/release/keyswitch" "$MACOS/KeySwitch"
+cp "$APP_DIR/.build/release/keyswitch-updater" "$HELPERS/KeySwitchUpdater"
 cp "$APP_DIR/packaging/Info.plist" "$CONTENTS/Info.plist"
 cp "$ICON" "$RESOURCES/AppIcon.icns"
 chmod +x "$MACOS/KeySwitch"
+chmod +x "$HELPERS/KeySwitchUpdater"
 
 xattr -cr "$BUNDLE" 2>/dev/null || true
 xattr -d com.apple.FinderInfo "$BUNDLE" 2>/dev/null || true
 xattr -d 'com.apple.fileprovider.fpfs#P' "$BUNDLE" 2>/dev/null || true
 if [[ -n "${KEYSWITCH_CODESIGN_IDENTITY:-}" ]]; then
+  codesign \
+    --force \
+    --options runtime \
+    --timestamp \
+    --sign "$KEYSWITCH_CODESIGN_IDENTITY" \
+    "$HELPERS/KeySwitchUpdater" >/dev/null
   codesign \
     --force \
     --options runtime \
@@ -48,10 +57,21 @@ elif [[ "${KEYSWITCH_ALLOW_ADHOC:-0}" == "1" ]]; then
     --force \
     --options runtime \
     --sign - \
+    "$HELPERS/KeySwitchUpdater" >/dev/null
+  codesign \
+    --force \
+    --options runtime \
+    --sign - \
     --entitlements "$APP_DIR/packaging/KeySwitch.entitlements" \
     "$BUNDLE" >/dev/null
 else
   security unlock-keychain -p '' "$KEYCHAIN"
+  codesign \
+    --force \
+    --options runtime \
+    --keychain "$KEYCHAIN" \
+    --sign "$IDENTITY" \
+    "$HELPERS/KeySwitchUpdater" >/dev/null
   codesign \
     --force \
     --options runtime \

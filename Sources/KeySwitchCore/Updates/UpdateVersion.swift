@@ -34,4 +34,8 @@ public struct UpdateVersion: Comparable, Equatable, Sendable {
     public static func < (lhs: UpdateVersion, rhs: UpdateVersion) -> Bool {
         (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
     }
+
+    public var stringValue: String {
+        "\(major).\(minor).\(patch)"
+    }
 }

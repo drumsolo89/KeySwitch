@@ -93,7 +93,12 @@ swift run keyswitch
 
 ## Install
 
-Local installation with stable signing and Launch at Login:
+Download `KeySwitch-<version>.zip` or the DMG from GitHub Releases. When
+`KeySwitch.app` is launched outside `/Applications`, it offers to install and
+relaunch itself from `/Applications`; Terminal is not required. Launch at Login
+is enabled on first installed launch.
+
+Developer installation with stable local signing:
 
 ```bash
 ./scripts/keyswitch/install_app.sh
@@ -105,17 +110,17 @@ Create a user-facing DMG:
 ./scripts/keyswitch/package_dmg.sh
 ```
 
-Open the DMG, move `KeySwitch.app` to `Applications`, and launch it. KeySwitch
-enables Launch at Login on first launch. If macOS requires approval, use
-`System Settings -> General -> Login Items`.
+The ZIP release is also the archive consumed by the built-in updater.
 
 ## Updates
 
-The `Updates` settings screen checks the latest stable release in
-`drumsolo89/KeySwitch`. Public releases should contain a signed and notarized
-DMG, SHA-256 checksum, and release notes. Automatic installation through a
-Sparkle adapter is planned after Developer ID and a dedicated EdDSA update key
-are available; private keys are never stored in this repository.
+The `Updates` settings screen controls automatic checks and automatic
+installation from `drumsolo89/KeySwitch`. A separate signed helper validates the
+downloaded app's bundle ID, version, complete code signature, and designated
+requirement before staging an atomic replacement. Failed updates leave the
+installed app unchanged and preserve a rollback copy. Public releases contain
+notarized ZIP and DMG artifacts plus SHA-256 checksums; signing credentials stay
+in the release environment and are never stored in this repository.
 
 ## Password boundary
 
@@ -125,6 +130,10 @@ monitoring stops and text buffers are cleared. The protected macOS login and
 unlock screens do not expose their hotkeys or password fields to user-session
 applications. Conversion and snippets remain blocked in Secure Input and
 password fields; Apple Passwords handles password AutoFill after unlock.
+
+A shortcut cannot retrieve or type the macOS account password on the protected
+unlock screen without keeping that credential in a privileged HID component or
+configuration. KeySwitch does not implement that authentication bypass.
 
 ## Project structure
 

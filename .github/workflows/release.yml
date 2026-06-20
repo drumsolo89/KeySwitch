@@ -1,0 +1,77 @@
+name: Release KeySwitch
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import Developer ID certificate
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/keyswitch-signing.keychain-db"
+          CERTIFICATE_PATH="$RUNNER_TEMP/keyswitch-developer-id.p12"
+          printf '%s' "$CERTIFICATE_P12_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+      - name: Configure notarization
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          xcrun notarytool store-credentials keyswitch-ci \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD"
+
+      - name: Build, sign, notarize and package
+        env:
+          KEYSWITCH_CODESIGN_IDENTITY: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+          KEYSWITCH_NOTARY_PROFILE: keyswitch-ci
+        run: |
+          set -euo pipefail
+          ./scripts/keyswitch/build_release_app.sh
+          KEYSWITCH_SKIP_BUILD=1 ./scripts/keyswitch/notarize_release_app.sh
+          KEYSWITCH_SKIP_BUILD=1 ./scripts/keyswitch/package_release_zip.sh
+          KEYSWITCH_SKIP_BUILD=1 ./scripts/keyswitch/package_dmg.sh
+          ./scripts/keyswitch/verify_release_artifacts.sh
+
+      - name: Verify tag version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' packaging/Info.plist)"
+          test "${GITHUB_REF_NAME}" = "v${VERSION}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' packaging/Info.plist)"
+          TAG="${GITHUB_REF_NAME:-v$VERSION}"
+          if [[ "$TAG" != v* ]]; then TAG="v$VERSION"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "KeySwitch $VERSION" --notes-file RELEASE_NOTES.md
+          gh release upload "$TAG" \
+            "dist/KeySwitch-$VERSION.zip" \
+            "dist/KeySwitch-$VERSION.zip.sha256" \
+            "dist/KeySwitch-$VERSION.dmg" \
+            "dist/KeySwitch-$VERSION.dmg.sha256" \
+            --clobber

@@ -6,11 +6,23 @@
 apps/keyswitch/Assets/AppIcon-1024.png
 apps/keyswitch/packaging/AppIcon.icns
 apps/keyswitch/dist/KeySwitch.app
+apps/keyswitch/dist/KeySwitch-<version>.zip
+apps/keyswitch/dist/KeySwitch-<version>.zip.sha256
 apps/keyswitch/dist/KeySwitch-<version>.dmg
 apps/keyswitch/dist/KeySwitch-<version>.dmg.sha256
 ```
 
 ## Локальная Установка
+
+Пользовательский flow не требует Terminal:
+
+1. Скачать ZIP или DMG из GitHub Releases.
+2. Запустить `KeySwitch.app`.
+3. Нажать `Установить` в окне KeySwitch.
+4. Приложение копирует проверенный bundle в `/Applications`,
+   перезапускается и регистрирует Launch at Login.
+
+Командный flow остаётся только для разработки:
 
 ```bash
 ./scripts/keyswitch/install_app.sh
@@ -37,6 +49,17 @@ KEYSWITCH_ALLOW_ADHOC=1 ./scripts/keyswitch/package_dmg.sh
 
 Ad-hoc DMG не является публичным релизом и не проходит Gatekeeper distribution.
 
+## ZIP
+
+```bash
+./scripts/keyswitch/package_release_zip.sh
+./scripts/keyswitch/test_update_installer.sh
+```
+
+ZIP содержит `KeySwitch.app` с `Contents/Helpers/KeySwitchUpdater`.
+Это основной asset для in-app update и альтернативный канал первой
+установки.
+
 ## Developer ID И Notarization
 
 ```bash
@@ -58,24 +81,23 @@ store-credentials`. Сертификат, Apple ID credentials и закрыты
 - SHA-256 checksum опубликован рядом;
 - release notes заполнены;
 - clean-machine install и Launch at Login smoke passed.
+- ZIP и DMG опубликованы в одном release;
+- designated requirement ZIP-app совпадает с установленным app.
 
 ## Update Architecture
 
-### MVP-1.1
+1. `UpdateService` проверяет GitHub Release при старте и каждые 6 часов.
+2. Пользователь может отключить automatic check и automatic install.
+3. Загружается только `KeySwitch-<version>.zip`.
+4. Проверяются bundle ID, version, full code signature и designated requirement
+   текущей установки.
+5. Helper готовит staging и только после readiness-handshake основное
+   приложение завершается.
+6. Предыдущий app атомарно восстанавливается при ошибке замены.
 
-- UI выполняет ручную проверку GitHub Releases;
-- приложение сравнивает версии локально;
-- установка выполняется из подписанного DMG;
-- failures не влияют на layout/snippet runtime.
-
-### MVP-1.2
-
-- добавить Sparkle 2 как adapter модуля Updates;
-- appcast публиковать рядом с GitHub Releases;
-- update archive подписывать отдельным Sparkle EdDSA ключом;
-- включить периодическую проверку с пользовательским toggle;
-- установка только после явного подтверждения;
-- предусмотреть rollback на предыдущий notarized release.
+GitHub Actions workflow `.github/workflows/release.yml` выполняет Developer ID
+signing, notarization, ZIP/DMG packaging и release upload. Секреты передаются
+только через GitHub Actions Secrets.
 
 ## Launch At Login
 

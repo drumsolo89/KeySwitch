@@ -11,10 +11,12 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
     private var undoMenuItem: NSMenuItem?
     private let instanceLock: ApplicationInstanceLock
     private let runtimeCoordinator: RuntimeCoordinator
+    private let updateService: UpdateService
 
     init(instanceLock: ApplicationInstanceLock) {
         self.instanceLock = instanceLock
         self.runtimeCoordinator = RuntimeCoordinator()
+        self.updateService = UpdateService()
         super.init()
     }
 
@@ -42,6 +44,10 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
             object: nil
         )
         configureMenuBar()
+        if ApplicationInstaller().offerInstallationIfNeeded() {
+            return
+        }
+        updateService.startAutomaticChecks()
         if !runtimeCoordinator.status.permissions.hasRuntimeMinimum {
             DispatchQueue.main.async { [weak self] in
                 self?.openSettings()
@@ -97,7 +103,10 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
 
     @objc private func openSettings() {
         if settingsWindow == nil {
-            let view = SettingsRootView(runtimeCoordinator: runtimeCoordinator)
+            let view = SettingsRootView(
+                runtimeCoordinator: runtimeCoordinator,
+                updateService: updateService
+            )
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],

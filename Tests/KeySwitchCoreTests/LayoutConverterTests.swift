@@ -67,8 +67,8 @@ import Testing
 }
 
 @Test func preservesEveryUppercaseLetterWhenConvertingLatinSnippetText() {
-    let result = LayoutConverter().toggleRuEnWithTarget("DrumSolo070589")
-    #expect(result.text == "ВкгьЫщдщ070589")
+    let result = LayoutConverter().toggleRuEnWithTarget("DemoCase070589")
+    #expect(result.text == "ВуьщСфыу070589")
     #expect(result.targetLayout == .ru)
 }
 

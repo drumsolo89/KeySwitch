@@ -12,10 +12,12 @@ ditto --norsrc "$BUNDLE" "$VERIFY_BUNDLE"
 xattr -cr "$VERIFY_BUNDLE" 2>/dev/null || true
 
 EXECUTABLE="$VERIFY_BUNDLE/Contents/MacOS/KeySwitch"
+UPDATER="$VERIFY_BUNDLE/Contents/Helpers/KeySwitchUpdater"
 PLIST="$VERIFY_BUNDLE/Contents/Info.plist"
 
 test -d "$VERIFY_BUNDLE"
 test -x "$EXECUTABLE"
+test -x "$UPDATER"
 test -f "$PLIST"
 test -s "$VERIFY_BUNDLE/Contents/Resources/AppIcon.icns"
 

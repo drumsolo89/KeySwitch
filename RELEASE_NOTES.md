@@ -1,5 +1,15 @@
 # KeySwitch Release Notes
 
+## 0.5.0
+
+- Added an in-app installer for copies launched outside `/Applications`.
+- Added automatic update checks and optional automatic installation.
+- Update archives are accepted only when bundle ID, release version, full code
+  signature, and designated requirement match the installed KeySwitch.
+- Added a separately signed updater helper with rollback and local backup.
+- Added a ZIP release artifact that installs without Terminal and remains usable
+  alongside the DMG distribution flow.
+
 ## 0.4.1
 
 - KeySwitch remains resident when the current macOS user session is locked.
@@ -69,7 +79,7 @@
 ## 0.3.2
 
 - Исправлен режим сниппета `Печатать`, который в Telegram мог превращать
-  `DrumSolo070589` в `фффmффlф070589` при активной русской раскладке.
+  `DemoCase070589` в `<искажённый текст>` при активной русской раскладке.
 - Все legacy-режимы сниппета теперь используют layout-independent paste с
   восстановлением предыдущего clipboard.
 - Ненадежная Unicode-эмуляция через виртуальную клавишу `A` удалена.
@@ -83,7 +93,7 @@
 - Добавлена изоляция зарегистрированных сочетаний от single-modifier tap.
 - После успешной вставки сниппета очищается буфер последнего слова.
 - Добавлены регрессионные тесты асинхронного порядка событий и сохранения
-  регистра `DrumSolo070589 -> ВкгьЫщдщ070589`.
+  регистра `DemoCase070589 -> ВуьщСфыу070589`.
 - 74 automated tests passed.
 
 ## 0.3.0

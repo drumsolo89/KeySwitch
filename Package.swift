@@ -15,6 +15,10 @@ let package = Package(
         .executable(
             name: "keyswitch",
             targets: ["KeySwitchApp"]
+        ),
+        .executable(
+            name: "keyswitch-updater",
+            targets: ["KeySwitchUpdater"]
         )
     ],
     targets: [
@@ -26,6 +30,11 @@ let package = Package(
             name: "KeySwitchApp",
             dependencies: ["KeySwitchCore"],
             path: "Sources/KeySwitchApp"
+        ),
+        .executableTarget(
+            name: "KeySwitchUpdater",
+            dependencies: ["KeySwitchCore"],
+            path: "Sources/KeySwitchUpdater"
         ),
         .testTarget(
             name: "KeySwitchCoreTests",

@@ -32,9 +32,9 @@ func preservesMixedCaseSnippetTextExactly() {
     let pasteboard = makePasteboard()
     let guardInstance = ClipboardGuard(pasteboard: pasteboard)
 
-    guardInstance.pasteTemporaryString("DrumSolo070589", restoreAfter: 1.0)
+    guardInstance.pasteTemporaryString("DemoCase070589", restoreAfter: 1.0)
 
-    #expect(pasteboard.readString() == "DrumSolo070589")
+    #expect(pasteboard.readString() == "DemoCase070589")
 }
 
 @MainActor

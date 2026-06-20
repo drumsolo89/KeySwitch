@@ -12,7 +12,9 @@ CHECKSUM="$DMG.sha256"
 STAGING="$(mktemp -d /private/tmp/keyswitch-dmg.XXXXXX)"
 trap 'rm -rf "$STAGING"' EXIT
 
-"$KEYSWITCH_SCRIPT_DIR/build_release_app.sh"
+if [[ "${KEYSWITCH_SKIP_BUILD:-0}" != "1" ]]; then
+  "$KEYSWITCH_SCRIPT_DIR/build_release_app.sh"
+fi
 "$KEYSWITCH_SCRIPT_DIR/verify_dev_app.sh"
 
 ditto --norsrc "$BUNDLE" "$STAGING/KeySwitch.app"

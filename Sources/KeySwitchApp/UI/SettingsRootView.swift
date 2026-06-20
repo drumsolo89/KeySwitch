@@ -5,10 +5,12 @@ import UniformTypeIdentifiers
 
 struct SettingsRootView: View {
     @ObservedObject var runtimeCoordinator: RuntimeCoordinator
+    @ObservedObject var updateService: UpdateService
     @State private var selection: SettingsSection?
 
-    init(runtimeCoordinator: RuntimeCoordinator) {
+    init(runtimeCoordinator: RuntimeCoordinator, updateService: UpdateService) {
         self.runtimeCoordinator = runtimeCoordinator
+        self.updateService = updateService
         _selection = State(
             initialValue: runtimeCoordinator.status.permissions.hasRuntimeMinimum ? .home : .permissions
         )
@@ -46,7 +48,7 @@ struct SettingsRootView: View {
             case .transfer:
                 SettingsTransferView(runtimeCoordinator: runtimeCoordinator)
             case .updates:
-                UpdatesSettingsView()
+                UpdatesSettingsView(updateService: updateService)
             case .permissions:
                 PermissionsSettingsView(runtimeCoordinator: runtimeCoordinator)
             case .diagnostics:
@@ -108,7 +110,7 @@ private enum SettingsSection: Hashable, CaseIterable, Identifiable {
 }
 
 private struct UpdatesSettingsView: View {
-    @StateObject private var updateService = UpdateService()
+    @ObservedObject var updateService: UpdateService
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -128,6 +130,15 @@ private struct UpdatesSettingsView: View {
             }
 
             updateStatus
+
+            Toggle(
+                "Автоматически проверять обновления",
+                isOn: $updateService.automaticallyChecksForUpdates
+            )
+            Toggle(
+                "Автоматически устанавливать проверенные обновления",
+                isOn: $updateService.automaticallyInstallsUpdates
+            )
 
             HStack(spacing: 12) {
                 Button {
@@ -158,13 +169,24 @@ private struct UpdatesSettingsView: View {
         case .upToDate:
             Label("Установлена актуальная версия.", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
-        case .available(let version, let url):
-            HStack {
-                Label("Доступна версия \(version).", systemImage: "arrow.down.circle.fill")
-                Button("Открыть") {
-                    updateService.openRelease(url)
+        case .available(let update):
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Доступна версия \(update.version).", systemImage: "arrow.down.circle.fill")
+                HStack {
+                    Button("Скачать и установить") {
+                        updateService.installAvailableUpdate()
+                    }
+                    Button("Описание релиза") {
+                        updateService.openRelease(update.pageURL)
+                    }
                 }
             }
+        case .downloading(let version):
+            ProgressView("Загрузка KeySwitch \(version)...")
+        case .preparing(let version):
+            ProgressView("Проверка подписи KeySwitch \(version)...")
+        case .installing(let version):
+            ProgressView("Установка KeySwitch \(version)...")
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.secondary)
