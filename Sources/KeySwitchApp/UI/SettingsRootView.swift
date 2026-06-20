@@ -1307,7 +1307,7 @@ private struct PasswordsSettingsView: View {
                 "KeySwitch не хранит логины и пароли.",
                 systemImage: "lock.shield"
             )
-            Text("KeySwitch запускается после входа в учетную запись macOS и не работает на системном экране входа.")
+            Text("KeySwitch остаётся запущенным при блокировке сессии и возобновляет работу после разблокировки. Защищённый экран разблокировки macOS не передаёт приложению горячие клавиши и поле пароля.")
                 .foregroundStyle(.secondary)
             Text("В защищенных полях конвертация и сниппеты блокируются. Автозаполнение и синхронизацию выполняет Apple Passwords без передачи секрета в KeySwitch или clipboard.")
                 .foregroundStyle(.secondary)

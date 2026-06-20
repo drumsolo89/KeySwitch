@@ -1,5 +1,15 @@
 # KeySwitch Release Notes
 
+## 0.4.1
+
+- KeySwitch remains resident when the current macOS user session is locked.
+- Global event monitoring and registered shortcuts stop while the session is
+  inactive and resume after unlock if KeySwitch was enabled before locking.
+- Word and Undo buffers are cleared on lock to avoid retaining sensitive text.
+- The protected macOS unlock screen remains outside KeySwitch: macOS does not
+  expose its hotkeys or password field to user-session applications.
+- Session lifecycle policy is covered by automated tests.
+
 ## 0.4.0
 
 - Добавлен пользовательский DMG с переносом приложения в `Applications`.

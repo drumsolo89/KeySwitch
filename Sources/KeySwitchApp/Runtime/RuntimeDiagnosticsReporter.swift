@@ -3,6 +3,7 @@ import KeySwitchCore
 
 struct RuntimeDiagnosticsSnapshot: Codable {
     var runtimeMode: String
+    var sessionActivity: String
     var accessibility: String
     var inputMonitoring: String
     var hotkeyMonitorRunning: Bool
@@ -25,6 +26,7 @@ struct RuntimeDiagnosticsReporter {
 
     func write(
         status: RuntimeStatus,
+        sessionActivity: UserSessionActivity,
         monitorRunning: Bool,
         executionMode: TextExecutionMode,
         liveTextOperationsEnabled: Bool,
@@ -38,6 +40,7 @@ struct RuntimeDiagnosticsReporter {
     ) {
         let snapshot = RuntimeDiagnosticsSnapshot(
             runtimeMode: status.mode.rawValue,
+            sessionActivity: sessionActivity.rawValue,
             accessibility: status.permissions.accessibility.state.rawValue,
             inputMonitoring: status.permissions.inputMonitoring.state.rawValue,
             hotkeyMonitorRunning: monitorRunning,

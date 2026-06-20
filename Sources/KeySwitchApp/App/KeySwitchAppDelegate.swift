@@ -28,6 +28,19 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
             ),
             object: nil
         )
+        let workspaceNotifications = NSWorkspace.shared.notificationCenter
+        workspaceNotifications.addObserver(
+            self,
+            selector: #selector(userSessionDidBecomeActive),
+            name: NSWorkspace.sessionDidBecomeActiveNotification,
+            object: nil
+        )
+        workspaceNotifications.addObserver(
+            self,
+            selector: #selector(userSessionDidResignActive),
+            name: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil
+        )
         configureMenuBar()
         if !runtimeCoordinator.status.permissions.hasRuntimeMinimum {
             DispatchQueue.main.async { [weak self] in
@@ -49,6 +62,7 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
 
     func applicationWillTerminate(_ notification: Notification) {
         DistributedNotificationCenter.default().removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 
     private func configureMenuBar() {
@@ -119,6 +133,16 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
     }
 
     @objc private func inputSourceChanged() {
+        refreshMenuState()
+    }
+
+    @objc private func userSessionDidBecomeActive(_ notification: Notification) {
+        runtimeCoordinator.userSessionDidBecomeActive()
+        refreshMenuState()
+    }
+
+    @objc private func userSessionDidResignActive(_ notification: Notification) {
+        runtimeCoordinator.userSessionDidResignActive()
         refreshMenuState()
     }
 

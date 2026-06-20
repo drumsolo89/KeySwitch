@@ -23,6 +23,7 @@ final class RuntimeCoordinator: ObservableObject {
     @Published private(set) var registeredShortcutOwnerIds: [String] = []
     @Published private(set) var snippetStorageIssue: String?
     @Published private(set) var settingsTransferMessage: String?
+    @Published private(set) var sessionActivity: UserSessionActivity = .active
 
     private let permissionChecker: PermissionChecker
     private let hotkeyActionRouter = HotkeyActionRouter()
@@ -41,6 +42,7 @@ final class RuntimeCoordinator: ObservableObject {
     private let ruleStore: RuleStore
     private let appProfileStore: AppProfileStore
     private let settingsArchiveService = SettingsArchiveService()
+    private let sessionRuntimePolicy = SessionRuntimePolicy()
     private static let hotkeySettingsKey = "keyswitch.hotkeyRoutingSettings.v2"
     private static let launchAtLoginPreferenceKey = "keyswitch.launchAtLogin.enabled"
     private static let runtimeEnabledPreferenceKey = "keyswitch.runtime.enabled"
@@ -106,8 +108,29 @@ final class RuntimeCoordinator: ObservableObject {
     func refresh() {
         let permissions = permissionChecker.snapshot()
         status = Self.makeStatus(from: permissions, paused: status.mode == .paused)
+        reconcileGlobalShortcuts()
         reconcileHotkeyMonitor()
         writeDiagnostics()
+    }
+
+    func userSessionDidResignActive() {
+        guard sessionActivity != .inactive else {
+            return
+        }
+        sessionActivity = .inactive
+        hotkeyMonitor.resetWordBuffer()
+        lastUndoRecord = nil
+        lastUndoTarget = nil
+        lastTextOperationPlan = nil
+        lastTextExecutionResult = nil
+        reconcileGlobalShortcuts()
+        reconcileHotkeyMonitor()
+        writeDiagnostics()
+    }
+
+    func userSessionDidBecomeActive() {
+        sessionActivity = .active
+        refresh()
     }
 
     var currentLayoutTitle: String {
@@ -139,7 +162,7 @@ final class RuntimeCoordinator: ObservableObject {
     }
 
     func startHotkeyMonitor() {
-        hotkeyMonitor.start()
+        reconcileHotkeyMonitor()
     }
 
     func stopHotkeyMonitor() {
@@ -820,7 +843,10 @@ final class RuntimeCoordinator: ObservableObject {
     }
 
     private func reconcileHotkeyMonitor() {
-        if status.mode == .ready {
+        if sessionRuntimePolicy.acceptsGlobalInput(
+            runtimeMode: status.mode,
+            sessionActivity: sessionActivity
+        ) {
             hotkeyMonitor.start()
         } else {
             hotkeyMonitor.stop()
@@ -830,6 +856,7 @@ final class RuntimeCoordinator: ObservableObject {
     private func writeDiagnostics() {
         diagnosticsReporter.write(
             status: status,
+            sessionActivity: sessionActivity,
             monitorRunning: hotkeyMonitor.isRunning,
             executionMode: textExecutionMode,
             liveTextOperationsEnabled: liveTextOperationsEnabled,
@@ -875,7 +902,10 @@ final class RuntimeCoordinator: ObservableObject {
     }
 
     private func reconcileGlobalShortcuts() {
-        guard status.mode == .ready else {
+        guard sessionRuntimePolicy.acceptsGlobalInput(
+            runtimeMode: status.mode,
+            sessionActivity: sessionActivity
+        ) else {
             _ = shortcutRegistrar.register([])
             registeredShortcutOwnerIds = []
             snippetRegistrationIssues = [:]

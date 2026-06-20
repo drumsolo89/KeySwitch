@@ -119,10 +119,12 @@ are available; private keys are never stored in this repository.
 
 ## Password boundary
 
-KeySwitch cannot run on the macOS login screen because the user application has
-not started yet. Conversion and snippets remain blocked in Secure Input and
-password fields; Apple Passwords handles password AutoFill. Non-secret usernames
-and templates can be inserted as snippets after login.
+KeySwitch remains resident when an already signed-in user session is locked and
+resumes its enabled modules after unlock. While the session is locked, event
+monitoring stops and text buffers are cleared. The protected macOS login and
+unlock screens do not expose their hotkeys or password fields to user-session
+applications. Conversion and snippets remain blocked in Secure Input and
+password fields; Apple Passwords handles password AutoFill after unlock.
 
 ## Project structure
 
