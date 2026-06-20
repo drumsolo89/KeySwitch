@@ -57,3 +57,33 @@ import Testing
     #expect(plan.insertText == "продолжай")
     #expect(plan.targetLayout == .ru)
 }
+
+@Test func plansSelectedEnglishPhraseWordByWord() throws {
+    let plan = try LastWordConversionPlanner().planText(
+        "hello world",
+        kind: .replaceSelection
+    )
+
+    #expect(plan.insertText == "руддщ цщкдв")
+    #expect(plan.targetLayout == .ru)
+}
+
+@Test func plansMixedLanguageSelectionWithoutForcingOneLayout() throws {
+    let plan = try LastWordConversionPlanner().planText(
+        "ghbdtn цщкдв!",
+        kind: .replaceSelection
+    )
+
+    #expect(plan.insertText == "привет world!")
+    #expect(plan.targetLayout == nil)
+}
+
+@Test func nonSelectionTextKeepsWholeWordMixedCharacterBehavior() throws {
+    let plan = try LastWordConversionPlanner().planText(
+        "helдщ",
+        kind: .replaceLastWord
+    )
+
+    #expect(plan.insertText == "hello")
+    #expect(plan.targetLayout == .en)
+}

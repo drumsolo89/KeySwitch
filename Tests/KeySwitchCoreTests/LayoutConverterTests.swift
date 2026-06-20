@@ -73,13 +73,35 @@ import Testing
 }
 
 @Test func selectionConvertsMultipleWordsAndPreservesWhitespace() {
-    let result = LayoutConverter().toggleRuEnWithTarget("руддщ цщкдв")
-    #expect(result.text == "hello world")
+    let result = LayoutConverter().toggleSelection("руддщ  \nцщкдв")
+
+    #expect(result.text == "hello  \nworld")
+    #expect(result.targetLayout == .en)
+}
+
+@Test func selectionTogglesEveryEnglishWordToRussian() {
+    let result = LayoutConverter().toggleSelection("hello world")
+
+    #expect(result.text == "руддщ цщкдв")
+    #expect(result.targetLayout == .ru)
+}
+
+@Test func selectionTogglesMixedLanguageWordsIndependently() {
+    let result = LayoutConverter().toggleSelection("ghbdtn цщкдв!")
+
+    #expect(result.text == "привет world!")
+    #expect(result.targetLayout == nil)
+}
+
+@Test func selectionNormalizesMixedCharactersInsideOneWord() {
+    let result = LayoutConverter().toggleSelection("helдщ")
+
+    #expect(result.text == "hello")
     #expect(result.targetLayout == .en)
 }
 
 @Test func convertsRequestedMultiWordSelectionExample() {
-    let result = LayoutConverter().toggleRuEnWithTarget("ghdtn 'nj yfdfkmysq")
+    let result = LayoutConverter().toggleSelection("ghdtn 'nj yfdfkmysq")
     #expect(result.text == "првет это навальный")
     #expect(result.targetLayout == .ru)
 }
@@ -90,10 +112,10 @@ import Testing
     #expect(result.targetLayout == .ru)
 }
 
-@Test func convertsComplexMixedSentenceWithoutChangingCorrectRussianText() {
+@Test func selectionTogglesEveryTokenInComplexMixedSentence() {
     let source = "привет ljhjujq lheu как втои дела?"
-    let result = LayoutConverter().toggleRuEnWithTarget(source)
+    let result = LayoutConverter().toggleSelection(source)
 
-    #expect(result.text == "привет дорогой друг как втои дела?")
-    #expect(result.targetLayout == .ru)
+    #expect(result.text == "ghbdtn дорогой друг rfr dnjb ltkf?")
+    #expect(result.targetLayout == nil)
 }

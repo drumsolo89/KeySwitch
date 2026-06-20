@@ -42,6 +42,39 @@ struct SelectionClipboardServiceTests {
     }
 
     @Test @MainActor
+    func capturesAndConvertsMixedLanguageSelectionWordByWord() throws {
+        let pasteboard = InMemoryPasteboardStore()
+        var pastedText: String?
+        let service = SelectionClipboardService(
+            pasteboard: pasteboard,
+            copyTimeout: 0.05,
+            copyAction: { _ in
+                pasteboard.writeString("ghbdtn цщкдв!")
+            },
+            pasteAction: { _ in
+                pastedText = pasteboard.readString()
+            }
+        )
+
+        let capture = try #require(
+            service.captureSelectedText(targetProcessIdentifier: nil)
+        )
+        let plan = try LastWordConversionPlanner().planText(
+            capture.text,
+            kind: .replaceSelection
+        )
+        let result = service.replaceSelection(
+            capture,
+            using: plan,
+            targetProcessIdentifier: nil
+        )
+
+        #expect(result.executed)
+        #expect(pastedText == "привет world!")
+        #expect(plan.targetLayout == nil)
+    }
+
+    @Test @MainActor
     func restoresClipboardWhenThereIsNoSelection() {
         let pasteboard = InMemoryPasteboardStore()
         pasteboard.writeString("keep me")

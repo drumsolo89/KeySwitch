@@ -64,7 +64,9 @@ public struct LastWordConversionPlanner: Sendable {
             throw LayoutPlanningError.emptyCurrentWord
         }
 
-        let conversion = converter.toggleRuEnWithTarget(text)
+        let conversion = kind == .replaceSelection
+            ? converter.toggleSelection(text)
+            : converter.toggleRuEnWithTarget(text)
         return TextOperationPlan(
             kind: kind,
             deleteCharacterCount: text.count,

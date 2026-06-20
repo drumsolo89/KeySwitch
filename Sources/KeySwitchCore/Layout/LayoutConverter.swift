@@ -117,6 +117,40 @@ public struct LayoutConverter: Sendable {
         return LayoutConversionResult(text: text, targetLayout: nil)
     }
 
+    public func toggleSelection(_ text: String) -> LayoutConversionResult {
+        var converted = ""
+        var token = ""
+        var targetLayouts: Set<KeyboardLayout> = []
+
+        func flushToken() {
+            guard !token.isEmpty else {
+                return
+            }
+
+            let result = toggleRuEnWithTarget(token)
+            converted += result.text
+            if let targetLayout = result.targetLayout {
+                targetLayouts.insert(targetLayout)
+            }
+            token = ""
+        }
+
+        for character in text {
+            if character.isWhitespace {
+                flushToken()
+                converted.append(character)
+            } else {
+                token.append(character)
+            }
+        }
+        flushToken()
+
+        return LayoutConversionResult(
+            text: converted,
+            targetLayout: targetLayouts.count == 1 ? targetLayouts.first : nil
+        )
+    }
+
     private func characterLayout(_ character: Character) -> KeyboardLayout? {
         if ruToEn[character] != nil, character.isLetter {
             return .ru
