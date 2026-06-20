@@ -1,25 +1,37 @@
 # KeySwitch Release Notes
 
+## 0.3.3
+
+- Добавлена универсальная конвертация выделенного текста в Telegram,
+  браузерных редакторах и других полях, где полный текст недоступен через AX.
+- Основной AX-маршрут дополнен безопасным fallback `Cmd+C -> convert -> Cmd+V`.
+- Исходный clipboard восстанавливается, но более новое значение пользователя не
+  перезаписывается.
+- Время ожидания медленных web/Electron полей увеличено до 400 миллисекунд.
+- Исправлено контекстное преобразование апострофа в начале ошибочно набранного
+  слова: `ghdtn 'nj yfdfkmysq -> првет это навальный`.
+- Парные одинарные и двойные кавычки сохраняются.
+- 81 automated test passed.
+
 ## 0.3.2
 
-- Fixed Telegram snippet corruption where `DrumSolo070589` could become
-  `фффmффlф070589` under the Russian input source.
-- Removed synthetic Unicode typing through virtual key `A` from snippet
-  execution.
-- All legacy snippet modes now use layout-independent paste with clipboard
-  restoration.
-- Added regression tests for exact mixed-case text and every legacy mode.
-- 76 automated tests pass.
+- Исправлен режим сниппета `Печатать`, который в Telegram мог превращать
+  `DrumSolo070589` в `фффmффlф070589` при активной русской раскладке.
+- Все legacy-режимы сниппета теперь используют layout-independent paste с
+  восстановлением предыдущего clipboard.
+- Ненадежная Unicode-эмуляция через виртуальную клавишу `A` удалена.
+- Добавлены тесты точного mixed-case текста и стратегии всех режимов.
+- 76 automated tests passed.
 
 ## 0.3.1
 
-- Fixed `Ctrl+-` snippet shortcuts triggering an additional single-`Ctrl`
-  layout conversion when the modifier was released.
-- Reset the last-word buffer after successful snippet insertion.
-- Added regression coverage for asynchronous shortcut event ordering.
-- Added explicit case-preservation coverage for
-  `DrumSolo070589 -> ВкгьЫщдщ070589`.
-- 74 automated tests pass.
+- Исправлено повторное срабатывание конвертации после вставки сниппета через
+  `Ctrl+-`.
+- Добавлена изоляция зарегистрированных сочетаний от single-modifier tap.
+- После успешной вставки сниппета очищается буфер последнего слова.
+- Добавлены регрессионные тесты асинхронного порядка событий и сохранения
+  регистра `DrumSolo070589 -> ВкгьЫщдщ070589`.
+- 74 automated tests passed.
 
 ## 0.3.0
 

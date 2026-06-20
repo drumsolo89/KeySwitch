@@ -77,3 +77,15 @@ import Testing
     #expect(result.text == "hello world")
     #expect(result.targetLayout == .en)
 }
+
+@Test func convertsRequestedMultiWordSelectionExample() {
+    let result = LayoutConverter().toggleRuEnWithTarget("ghdtn 'nj yfdfkmysq")
+    #expect(result.text == "првет это навальный")
+    #expect(result.targetLayout == .ru)
+}
+
+@Test func preservesPairedQuotesAroundConvertedText() {
+    let result = LayoutConverter().toggleRuEnWithTarget("'ghbdtn'")
+    #expect(result.text == "'привет'")
+    #expect(result.targetLayout == .ru)
+}

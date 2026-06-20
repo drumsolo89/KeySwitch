@@ -30,6 +30,34 @@ struct AccessibilityTextService {
         return FocusedTextTarget(element: element, resolved: resolved, fullText: value)
     }
 
+    func focusedElementSupportsSelectionCapture() -> Bool {
+        let systemWide = AXUIElementCreateSystemWide()
+        guard let element = copyElement(
+            from: systemWide,
+            attribute: kAXFocusedUIElementAttribute
+        ) else {
+            return false
+        }
+
+        let role = copyString(from: element, attribute: kAXRoleAttribute)
+        let textRoles = [
+            kAXTextFieldRole as String,
+            kAXTextAreaRole as String,
+            kAXComboBoxRole as String
+        ]
+        if let role, textRoles.contains(role) {
+            return true
+        }
+
+        var names: CFArray?
+        guard AXUIElementCopyAttributeNames(element, &names) == .success,
+              let attributes = names as? [String] else {
+            return false
+        }
+        return attributes.contains(kAXSelectedTextAttribute as String)
+            && attributes.contains(kAXSelectedTextRangeAttribute as String)
+    }
+
     func replace(_ target: FocusedTextTarget, with text: String) -> Bool {
         guard select(target) else {
             return false

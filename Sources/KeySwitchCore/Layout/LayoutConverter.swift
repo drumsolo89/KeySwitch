@@ -153,10 +153,21 @@ public struct LayoutConverter: Sendable {
         target: KeyboardLayout
     ) -> Character {
         let characters = Array(text)
-        guard index > 0,
-              index + 1 < characters.count,
-              !characters[index - 1].isWhitespace,
+        guard index + 1 < characters.count,
               !characters[index + 1].isWhitespace else {
+            return character
+        }
+
+        let hasPreviousTokenCharacter = index > 0
+            && !characters[index - 1].isWhitespace
+        let sourceLayout: KeyboardLayout = target == .ru ? .en : .ru
+        let nextCharacterUsesSourceLayout = characterLayout(characters[index + 1]) == sourceLayout
+        guard hasPreviousTokenCharacter || nextCharacterUsesSourceLayout else {
+            return character
+        }
+
+        if (character == "'" || character == "\""),
+           characters[(index + 1)...].contains(character) {
             return character
         }
 

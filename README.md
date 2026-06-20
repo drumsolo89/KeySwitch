@@ -9,6 +9,8 @@ It is designed as a modular system: the input engine, rule engine, snippet regis
 - Convert the last typed word between keyboard layouts.
 - Convert the last completed word after space.
 - Convert selected text.
+- Use a clipboard fallback for selected text in compatible browser, Electron,
+  and messenger input fields when direct Accessibility replacement is unavailable.
 - Switch input layout with a user-defined hotkey.
 - Convert text case:
   - upper to lower;
@@ -61,6 +63,10 @@ KeySwitch depends on native macOS permissions for full functionality:
 - Launch at Login for automatic startup.
 
 In password fields or secure input contexts, KeySwitch intentionally disables text handling.
+
+Selected-text conversion cannot be guaranteed in applications that block
+Accessibility, copying, or synthetic paste, including protected fields, remote
+desktop sessions, games, and custom canvas controls.
 
 ## Build
 

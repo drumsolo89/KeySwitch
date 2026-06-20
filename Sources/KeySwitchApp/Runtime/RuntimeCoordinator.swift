@@ -29,6 +29,7 @@ final class RuntimeCoordinator: ObservableObject {
     private let lastWordPlanner = LastWordConversionPlanner()
     private let caseTransformer = CaseTransformer()
     private let textOperationExecutor = TextOperationExecutor()
+    private let selectionClipboardService = SelectionClipboardService()
     private let accessibilityTextService = AccessibilityTextService()
     private let inputSourceController = InputSourceController()
     private let activeAppContextProvider = ActiveAppContextProvider()
@@ -565,7 +566,20 @@ final class RuntimeCoordinator: ObservableObject {
         }
 
         do {
+            let targetProcessIdentifier = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let focusedTarget = accessibilityTextService.focusedTarget()
+            let clipboardSelection: ClipboardSelectionCapture?
+            if focusedTarget == nil,
+               hotkeyRoutingSettings.convertSelection,
+               textExecutionMode == .keyboardSimulation,
+               liveTextOperationsEnabled,
+               accessibilityTextService.focusedElementSupportsSelectionCapture() {
+                clipboardSelection = selectionClipboardService.captureSelectedText(
+                    targetProcessIdentifier: targetProcessIdentifier
+                )
+            } else {
+                clipboardSelection = nil
+            }
             if focusedTarget?.resolved.kind == .replaceSelection,
                !hotkeyRoutingSettings.convertSelection {
                 throw LayoutExecutionError.selectionConversionDisabled
@@ -576,7 +590,12 @@ final class RuntimeCoordinator: ObservableObject {
             }
 
             let plan: TextOperationPlan
-            if let focusedTarget {
+            if let clipboardSelection {
+                plan = try lastWordPlanner.planText(
+                    clipboardSelection.text,
+                    kind: .replaceSelection
+                )
+            } else if let focusedTarget {
                 plan = try lastWordPlanner.planText(
                     focusedTarget.resolved.text,
                     kind: focusedTarget.resolved.kind
@@ -589,14 +608,22 @@ final class RuntimeCoordinator: ObservableObject {
                 throw LayoutExecutionError.noConvertibleText
             }
 
-            let targetProcessIdentifier = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            let execution = textOperationExecutor.execute(
-                plan,
-                target: focusedTarget,
-                targetProcessIdentifier: targetProcessIdentifier,
-                mode: textExecutionMode,
-                liveTextOperationsEnabled: liveTextOperationsEnabled
-            )
+            let execution: TextExecutionResult
+            if let clipboardSelection {
+                execution = selectionClipboardService.replaceSelection(
+                    clipboardSelection,
+                    using: plan,
+                    targetProcessIdentifier: targetProcessIdentifier
+                )
+            } else {
+                execution = textOperationExecutor.execute(
+                    plan,
+                    target: focusedTarget,
+                    targetProcessIdentifier: targetProcessIdentifier,
+                    mode: textExecutionMode,
+                    liveTextOperationsEnabled: liveTextOperationsEnabled
+                )
+            }
             lastTextOperationPlan = plan
             lastTextExecutionResult = execution
             lastUndoRecord = execution.undoRecord
