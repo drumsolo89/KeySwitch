@@ -9,7 +9,14 @@ final class KeySwitchAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegat
     private var settingsWindow: NSWindow?
     private var pauseMenuItem: NSMenuItem?
     private var undoMenuItem: NSMenuItem?
-    private let runtimeCoordinator = RuntimeCoordinator()
+    private let instanceLock: ApplicationInstanceLock
+    private let runtimeCoordinator: RuntimeCoordinator
+
+    init(instanceLock: ApplicationInstanceLock) {
+        self.instanceLock = instanceLock
+        self.runtimeCoordinator = RuntimeCoordinator()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)

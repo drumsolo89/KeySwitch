@@ -86,7 +86,12 @@ if CommandLine.arguments.contains("--smoke-shortcuts-remove") {
     exit(0)
 }
 
+let instanceLock = ApplicationInstanceLock()
+guard instanceLock.acquire() else {
+    exit(0)
+}
+
 let app = NSApplication.shared
-let delegate = KeySwitchAppDelegate()
+let delegate = KeySwitchAppDelegate(instanceLock: instanceLock)
 app.delegate = delegate
 app.run()

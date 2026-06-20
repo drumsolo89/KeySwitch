@@ -449,17 +449,42 @@ final class RuntimeCoordinator: ObservableObject {
             return
         }
 
-        let result = textOperationExecutor.executeUndo(
-            lastUndoRecord,
-            target: lastUndoTarget,
-            targetProcessIdentifier: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            mode: textExecutionMode,
-            liveTextOperationsEnabled: liveTextOperationsEnabled
-        )
+        let targetProcessIdentifier = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let result: TextExecutionResult
+        if lastUndoTarget == nil,
+           let lastTextOperationPlan,
+           textExecutionMode == .keyboardSimulation,
+           liveTextOperationsEnabled {
+            let verifiedUndoPlan = TextOperationPlan(
+                kind: lastUndoRecord.operationKind,
+                deleteCharacterCount: lastUndoRecord.deletedCharacterCount,
+                insertText: lastUndoRecord.restoreText,
+                undoRecord: UndoRecord(
+                    operationKind: lastUndoRecord.operationKind,
+                    deletedCharacterCount: lastUndoRecord.insertedCharacterCount,
+                    insertedCharacterCount: lastUndoRecord.deletedCharacterCount,
+                    restoreText: lastTextOperationPlan.insertText
+                ),
+                safeSummary: "Verified undo: restore \(lastUndoRecord.restoreText.count) chars."
+            )
+            result = selectionClipboardService.replacePreviousText(
+                using: verifiedUndoPlan,
+                targetProcessIdentifier: targetProcessIdentifier
+            )
+        } else {
+            result = textOperationExecutor.executeUndo(
+                lastUndoRecord,
+                target: lastUndoTarget,
+                targetProcessIdentifier: targetProcessIdentifier,
+                mode: textExecutionMode,
+                liveTextOperationsEnabled: liveTextOperationsEnabled
+            )
+        }
         lastTextExecutionResult = result
         if result.executed {
             self.lastUndoRecord = nil
             self.lastUndoTarget = nil
+            self.lastTextOperationPlan = nil
             hotkeyMonitor.resetWordBuffer()
         }
         auditEvents.append(
@@ -590,20 +615,25 @@ final class RuntimeCoordinator: ObservableObject {
             }
 
             let plan: TextOperationPlan
+            let requiresVerifiedKeyboardReplacement: Bool
             if let clipboardSelection {
                 plan = try lastWordPlanner.planText(
                     clipboardSelection.text,
                     kind: .replaceSelection
                 )
+                requiresVerifiedKeyboardReplacement = false
             } else if let focusedTarget {
                 plan = try lastWordPlanner.planText(
                     focusedTarget.resolved.text,
                     kind: focusedTarget.resolved.kind
                 )
+                requiresVerifiedKeyboardReplacement = false
             } else if !hotkeyMonitor.wordBufferSnapshot.currentWord.isEmpty {
                 plan = try lastWordPlanner.planLastWord(from: hotkeyMonitor.wordBufferSnapshot)
+                requiresVerifiedKeyboardReplacement = true
             } else if hotkeyRoutingSettings.convertCompletedWord {
                 plan = try lastWordPlanner.planCompletedWord(from: hotkeyMonitor.wordBufferSnapshot)
+                requiresVerifiedKeyboardReplacement = true
             } else {
                 throw LayoutExecutionError.noConvertibleText
             }
@@ -612,6 +642,11 @@ final class RuntimeCoordinator: ObservableObject {
             if let clipboardSelection {
                 execution = selectionClipboardService.replaceSelection(
                     clipboardSelection,
+                    using: plan,
+                    targetProcessIdentifier: targetProcessIdentifier
+                )
+            } else if requiresVerifiedKeyboardReplacement {
+                execution = selectionClipboardService.replacePreviousText(
                     using: plan,
                     targetProcessIdentifier: targetProcessIdentifier
                 )

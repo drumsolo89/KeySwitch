@@ -20,6 +20,7 @@ It is designed as a modular system: the input engine, rule engine, snippet regis
 - Apply rules by app, snippet, or snippet group.
 - Keep password and secure-input contexts protected.
 - Start automatically at login.
+- Enforce a single running instance to prevent duplicate hotkey execution.
 
 ## Current status
 
@@ -67,6 +68,10 @@ In password fields or secure input contexts, KeySwitch intentionally disables te
 Selected-text conversion cannot be guaranteed in applications that block
 Accessibility, copying, or synthetic paste, including protected fields, remote
 desktop sessions, games, and custom canvas controls.
+
+When direct Accessibility access is unavailable, last-word replacement is
+performed only after the selected source text is copied and verified. KeySwitch
+cancels the operation instead of deleting unverified surrounding text.
 
 ## Build
 

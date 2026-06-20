@@ -1,32 +1,30 @@
-import AppKit
 import Testing
 @testable import KeySwitchApp
 
 @Test @MainActor
 func restoresClipboardSnapshotAfterTemporaryPaste() async throws {
     let pasteboard = makePasteboard()
-    pasteboard.setString("original", forType: .string)
+    pasteboard.writeString("original")
     let guardInstance = ClipboardGuard(pasteboard: pasteboard)
 
     guardInstance.pasteTemporaryString("temporary", restoreAfter: 0.02)
-    #expect(pasteboard.string(forType: .string) == "temporary")
+    #expect(pasteboard.readString() == "temporary")
 
     try await Task.sleep(for: .milliseconds(100))
-    #expect(pasteboard.string(forType: .string) == "original")
+    #expect(pasteboard.readString() == "original")
 }
 
 @Test @MainActor
 func preservesClipboardChangedDuringRestoreDelay() async throws {
     let pasteboard = makePasteboard()
-    pasteboard.setString("original", forType: .string)
+    pasteboard.writeString("original")
     let guardInstance = ClipboardGuard(pasteboard: pasteboard)
 
     guardInstance.pasteTemporaryString("temporary", restoreAfter: 0.05)
-    pasteboard.clearContents()
-    pasteboard.setString("user update", forType: .string)
+    pasteboard.writeString("user update")
 
     try await Task.sleep(for: .milliseconds(120))
-    #expect(pasteboard.string(forType: .string) == "user update")
+    #expect(pasteboard.readString() == "user update")
 }
 
 @Test @MainActor
@@ -36,10 +34,10 @@ func preservesMixedCaseSnippetTextExactly() {
 
     guardInstance.pasteTemporaryString("DrumSolo070589", restoreAfter: 1.0)
 
-    #expect(pasteboard.string(forType: .string) == "DrumSolo070589")
+    #expect(pasteboard.readString() == "DrumSolo070589")
 }
 
 @MainActor
-private func makePasteboard() -> NSPasteboard {
-    NSPasteboard(name: NSPasteboard.Name("pro.jarvise.keyswitch.tests.\(UUID().uuidString)"))
+private func makePasteboard() -> InMemoryPasteboardStore {
+    InMemoryPasteboardStore()
 }

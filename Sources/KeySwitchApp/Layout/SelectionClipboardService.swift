@@ -9,20 +9,24 @@ struct ClipboardSelectionCapture {
 
 @MainActor
 struct SelectionClipboardService {
-    private let pasteboard: NSPasteboard
+    private let pasteboard: PasteboardStore
     private let copyTimeout: TimeInterval
     private let copyPollInterval: TimeInterval
     private let restoreDelay: TimeInterval
     private let copyAction: (pid_t?) -> Void
     private let pasteAction: (pid_t?) -> Void
+    private let selectPreviousCharacterAction: (pid_t?) -> Void
+    private let collapseSelectionAction: (pid_t?) -> Void
 
     init(
-        pasteboard: NSPasteboard = .general,
+        pasteboard: PasteboardStore = SystemPasteboardStore(),
         copyTimeout: TimeInterval = 0.4,
         copyPollInterval: TimeInterval = 0.01,
         restoreDelay: TimeInterval = 1.0,
         copyAction: ((pid_t?) -> Void)? = nil,
-        pasteAction: ((pid_t?) -> Void)? = nil
+        pasteAction: ((pid_t?) -> Void)? = nil,
+        selectPreviousCharacterAction: ((pid_t?) -> Void)? = nil,
+        collapseSelectionAction: ((pid_t?) -> Void)? = nil
     ) {
         self.pasteboard = pasteboard
         self.copyTimeout = copyTimeout
@@ -42,6 +46,20 @@ struct SelectionClipboardService {
                 targetProcessIdentifier: processIdentifier
             )
         }
+        self.selectPreviousCharacterAction = selectPreviousCharacterAction ?? { processIdentifier in
+            Self.postKey(
+                virtualKey: 0x7B,
+                flags: .maskShift,
+                targetProcessIdentifier: processIdentifier
+            )
+        }
+        self.collapseSelectionAction = collapseSelectionAction ?? { processIdentifier in
+            Self.postKey(
+                virtualKey: 0x7C,
+                flags: [],
+                targetProcessIdentifier: processIdentifier
+            )
+        }
     }
 
     func captureSelectedText(
@@ -49,22 +67,15 @@ struct SelectionClipboardService {
     ) -> ClipboardSelectionCapture? {
         let snapshot = snapshotItems()
         let marker = "keyswitch-selection-\(UUID().uuidString)"
-        pasteboard.clearContents()
-        pasteboard.setString(marker, forType: .string)
+        pasteboard.writeString(marker)
         let markerChangeCount = pasteboard.changeCount
 
         copyAction(targetProcessIdentifier)
 
-        let deadline = Date().addingTimeInterval(copyTimeout)
-        while Date() < deadline {
-            if pasteboard.changeCount != markerChangeCount {
-                break
-            }
-            Thread.sleep(forTimeInterval: copyPollInterval)
-        }
+        waitForPasteboardChange(from: markerChangeCount)
 
         guard pasteboard.changeCount != markerChangeCount,
-              let selectedText = pasteboard.string(forType: .string),
+              let selectedText = pasteboard.readString(),
               !selectedText.isEmpty,
               selectedText != marker else {
             restore(snapshot)
@@ -74,13 +85,56 @@ struct SelectionClipboardService {
         return ClipboardSelectionCapture(text: selectedText, snapshot: snapshot)
     }
 
+    func replacePreviousText(
+        using plan: TextOperationPlan,
+        targetProcessIdentifier: pid_t?
+    ) -> TextExecutionResult {
+        let snapshot = snapshotItems()
+        let marker = "keyswitch-preflight-\(UUID().uuidString)"
+        pasteboard.writeString(marker)
+        let markerChangeCount = pasteboard.changeCount
+
+        for _ in 0..<plan.deleteCharacterCount {
+            selectPreviousCharacterAction(targetProcessIdentifier)
+            Thread.sleep(forTimeInterval: 0.008)
+        }
+        copyAction(targetProcessIdentifier)
+        waitForPasteboardChange(from: markerChangeCount)
+
+        guard pasteboard.changeCount != markerChangeCount,
+              pasteboard.readString() == plan.undoRecord.restoreText else {
+            collapseSelectionAction(targetProcessIdentifier)
+            restore(snapshot)
+            return TextExecutionResult(
+                executed: false,
+                summary: "Blocked [verified-keyboard-selection]: source text mismatch.",
+                undoRecord: nil
+            )
+        }
+
+        pasteboard.writeString(plan.insertText)
+        let replacementChangeCount = pasteboard.changeCount
+        Thread.sleep(forTimeInterval: 0.04)
+        pasteAction(targetProcessIdentifier)
+        restore(
+            snapshot,
+            after: restoreDelay,
+            ifCurrentChangeCountIs: replacementChangeCount
+        )
+
+        return TextExecutionResult(
+            executed: true,
+            summary: "Executed [verified-keyboard-selection]: \(plan.safeSummary)",
+            undoRecord: plan.undoRecord
+        )
+    }
+
     func replaceSelection(
         _ capture: ClipboardSelectionCapture,
         using plan: TextOperationPlan,
         targetProcessIdentifier: pid_t?
     ) -> TextExecutionResult {
-        pasteboard.clearContents()
-        pasteboard.setString(plan.insertText, forType: .string)
+        pasteboard.writeString(plan.insertText)
         let replacementChangeCount = pasteboard.changeCount
 
         Thread.sleep(forTimeInterval: 0.04)
@@ -119,14 +173,18 @@ struct SelectionClipboardService {
         }
     }
 
-    private func snapshotItems() -> [[String: Data]] {
-        (pasteboard.pasteboardItems ?? []).map { item in
-            item.types.reduce(into: [:]) { storedItem, type in
-                if let data = item.data(forType: type) {
-                    storedItem[type.rawValue] = data
-                }
+    private func waitForPasteboardChange(from changeCount: Int) {
+        let deadline = Date().addingTimeInterval(copyTimeout)
+        while Date() < deadline {
+            if pasteboard.changeCount != changeCount {
+                return
             }
+            Thread.sleep(forTimeInterval: copyPollInterval)
         }
+    }
+
+    private func snapshotItems() -> [[String: Data]] {
+        pasteboard.snapshotItems()
     }
 
     private func restore(
@@ -160,16 +218,6 @@ struct SelectionClipboardService {
            pasteboard.changeCount != expectedChangeCount {
             return
         }
-        pasteboard.clearContents()
-        let items = snapshot.map { storedItem in
-            let item = NSPasteboardItem()
-            for (rawType, data) in storedItem {
-                item.setData(data, forType: NSPasteboard.PasteboardType(rawType))
-            }
-            return item
-        }
-        if !items.isEmpty {
-            pasteboard.writeObjects(items)
-        }
+        pasteboard.replaceItems(snapshot)
     }
 }

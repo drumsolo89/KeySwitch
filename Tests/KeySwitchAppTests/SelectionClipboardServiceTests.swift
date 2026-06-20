@@ -1,4 +1,3 @@
-import AppKit
 import KeySwitchCore
 import Testing
 @testable import KeySwitchApp
@@ -7,9 +6,8 @@ import Testing
 struct SelectionClipboardServiceTests {
     @Test @MainActor
     func capturesConvertsAndPastesSelectedText() async throws {
-        let pasteboard = NSPasteboard(name: .init("keyswitch-selection-capture-test"))
-        pasteboard.clearContents()
-        pasteboard.setString("original clipboard", forType: .string)
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("original clipboard")
         var pastedText: String?
 
         let service = SelectionClipboardService(
@@ -17,11 +15,10 @@ struct SelectionClipboardServiceTests {
             copyTimeout: 0.05,
             restoreDelay: 0.05,
             copyAction: { _ in
-                pasteboard.clearContents()
-                pasteboard.setString("ghdtn 'nj yfdfkmysq", forType: .string)
+                pasteboard.writeString("ghdtn 'nj yfdfkmysq")
             },
             pasteAction: { _ in
-                pastedText = pasteboard.string(forType: .string)
+                pastedText = pasteboard.readString()
             }
         )
 
@@ -41,15 +38,13 @@ struct SelectionClipboardServiceTests {
         #expect(result.executed)
         #expect(pastedText == "првет это навальный")
         try await Task.sleep(nanoseconds: 100_000_000)
-        #expect(pasteboard.string(forType: .string) == "original clipboard")
-        pasteboard.releaseGlobally()
+        #expect(pasteboard.readString() == "original clipboard")
     }
 
     @Test @MainActor
     func restoresClipboardWhenThereIsNoSelection() {
-        let pasteboard = NSPasteboard(name: .init("keyswitch-selection-empty-test"))
-        pasteboard.clearContents()
-        pasteboard.setString("keep me", forType: .string)
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("keep me")
         let service = SelectionClipboardService(
             pasteboard: pasteboard,
             copyTimeout: 0.01,
@@ -60,22 +55,19 @@ struct SelectionClipboardServiceTests {
         let capture = service.captureSelectedText(targetProcessIdentifier: nil)
 
         #expect(capture == nil)
-        #expect(pasteboard.string(forType: .string) == "keep me")
-        pasteboard.releaseGlobally()
+        #expect(pasteboard.readString() == "keep me")
     }
 
     @Test @MainActor
     func preservesClipboardChangedAfterSelectionPaste() async throws {
-        let pasteboard = NSPasteboard(name: .init("keyswitch-selection-newer-clipboard-test"))
-        pasteboard.clearContents()
-        pasteboard.setString("original", forType: .string)
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("original")
         let service = SelectionClipboardService(
             pasteboard: pasteboard,
             copyTimeout: 0.05,
             restoreDelay: 0.05,
             copyAction: { _ in
-                pasteboard.clearContents()
-                pasteboard.setString("hello", forType: .string)
+                pasteboard.writeString("hello")
             },
             pasteAction: { _ in }
         )
@@ -92,11 +84,78 @@ struct SelectionClipboardServiceTests {
             using: plan,
             targetProcessIdentifier: nil
         )
-        pasteboard.clearContents()
-        pasteboard.setString("new user value", forType: .string)
+        pasteboard.writeString("new user value")
         try await Task.sleep(nanoseconds: 100_000_000)
 
-        #expect(pasteboard.string(forType: .string) == "new user value")
-        pasteboard.releaseGlobally()
+        #expect(pasteboard.readString() == "new user value")
+    }
+
+    @Test @MainActor
+    func replacesPreviousTextOnlyAfterExactPreflightMatch() async throws {
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("original clipboard")
+        var selectedCharacterCount = 0
+        var pastedText: String?
+
+        let service = SelectionClipboardService(
+            pasteboard: pasteboard,
+            copyTimeout: 0.05,
+            restoreDelay: 0.05,
+            copyAction: { _ in
+                pasteboard.writeString("ыва")
+            },
+            pasteAction: { _ in
+                pastedText = pasteboard.readString()
+            },
+            selectPreviousCharacterAction: { _ in
+                selectedCharacterCount += 1
+            }
+        )
+        let plan = try LastWordConversionPlanner().planLastWord(
+            from: WordBufferSnapshot(currentWord: "ыва")
+        )
+
+        let result = service.replacePreviousText(
+            using: plan,
+            targetProcessIdentifier: nil
+        )
+
+        #expect(result.executed)
+        #expect(selectedCharacterCount == 3)
+        #expect(pastedText == "sdf")
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(pasteboard.readString() == "original clipboard")
+    }
+
+    @Test @MainActor
+    func cancelsReplacementWhenPreflightWouldDeletePreviousText() throws {
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("original clipboard")
+        var didPaste = false
+        var didCollapseSelection = false
+
+        let service = SelectionClipboardService(
+            pasteboard: pasteboard,
+            copyTimeout: 0.05,
+            copyAction: { _ in
+                pasteboard.writeString("часть предыдущего текста")
+            },
+            pasteAction: { _ in didPaste = true },
+            selectPreviousCharacterAction: { _ in },
+            collapseSelectionAction: { _ in didCollapseSelection = true }
+        )
+        let plan = try LastWordConversionPlanner().planLastWord(
+            from: WordBufferSnapshot(currentWord: "ыва")
+        )
+
+        let result = service.replacePreviousText(
+            using: plan,
+            targetProcessIdentifier: nil
+        )
+
+        #expect(!result.executed)
+        #expect(!didPaste)
+        #expect(didCollapseSelection)
+        #expect(pasteboard.readString() == "original clipboard")
     }
 }

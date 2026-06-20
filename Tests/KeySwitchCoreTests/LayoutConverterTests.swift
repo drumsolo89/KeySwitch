@@ -89,3 +89,11 @@ import Testing
     #expect(result.text == "'привет'")
     #expect(result.targetLayout == .ru)
 }
+
+@Test func convertsComplexMixedSentenceWithoutChangingCorrectRussianText() {
+    let source = "привет ljhjujq lheu как втои дела?"
+    let result = LayoutConverter().toggleRuEnWithTarget(source)
+
+    #expect(result.text == "привет дорогой друг как втои дела?")
+    #expect(result.targetLayout == .ru)
+}

@@ -55,14 +55,19 @@ struct TextOperationExecutor {
             if let target, accessibilityTextService.replace(target, with: plan.insertText) {
                 strategy = "accessibility"
             } else {
-                let targetAlreadySelected = target.map(accessibilityTextService.select) ?? false
+                guard let target,
+                      accessibilityTextService.select(target) else {
+                    return TextExecutionResult(
+                        executed: false,
+                        summary: "Blocked replacement: source text could not be selected safely.",
+                        undoRecord: nil
+                    )
+                }
                 simulateKeyboard(
                     plan,
-                    targetAlreadySelected: targetAlreadySelected,
-                    selectionLength: target?.resolved.range.length ?? plan.deleteCharacterCount,
                     targetProcessIdentifier: targetProcessIdentifier
                 )
-                strategy = targetAlreadySelected ? "selected-paste" : "keyboard-selection-paste"
+                strategy = "selected-paste"
             }
             if let target, strategy != "accessibility" {
                 Thread.sleep(forTimeInterval: 0.25)
@@ -116,15 +121,10 @@ struct TextOperationExecutor {
                     undoRecord: nil
                 )
             }
-            pasteReplacingPreviousCharacters(
-                undoRecord.restoreText,
-                characterCount: undoRecord.deletedCharacterCount,
-                targetProcessIdentifier: targetProcessIdentifier
-            )
             return TextExecutionResult(
-                executed: true,
-                summary: "Undo executed: restored \(undoRecord.restoreText.count) chars.",
-                undoRecord: nil
+                executed: false,
+                summary: "Undo blocked: source text could not be verified.",
+                undoRecord: undoRecord
             )
         }
     }
@@ -172,47 +172,9 @@ struct TextOperationExecutor {
 
     private func simulateKeyboard(
         _ plan: TextOperationPlan,
-        targetAlreadySelected: Bool,
-        selectionLength: Int,
         targetProcessIdentifier: pid_t?
     ) {
         clipboardGuard.pasteTemporaryString(plan.insertText, restoreAfter: 1.0)
-        Thread.sleep(forTimeInterval: 0.04)
-
-        if !targetAlreadySelected {
-            for _ in 0..<selectionLength {
-                postKey(
-                    virtualKey: 0x7B,
-                    flags: .maskShift,
-                    targetProcessIdentifier: targetProcessIdentifier
-                )
-                Thread.sleep(forTimeInterval: 0.008)
-            }
-        }
-
-        Thread.sleep(forTimeInterval: 0.04)
-        postKey(
-            virtualKey: 0x09,
-            flags: .maskCommand,
-            targetProcessIdentifier: targetProcessIdentifier
-        )
-    }
-
-    private func pasteReplacingPreviousCharacters(
-        _ text: String,
-        characterCount: Int,
-        targetProcessIdentifier: pid_t?
-    ) {
-        clipboardGuard.pasteTemporaryString(text, restoreAfter: 1.0)
-        Thread.sleep(forTimeInterval: 0.04)
-        for _ in 0..<characterCount {
-            postKey(
-                virtualKey: 0x7B,
-                flags: .maskShift,
-                targetProcessIdentifier: targetProcessIdentifier
-            )
-            Thread.sleep(forTimeInterval: 0.008)
-        }
         Thread.sleep(forTimeInterval: 0.04)
         postKey(
             virtualKey: 0x09,
