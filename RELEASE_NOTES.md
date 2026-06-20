@@ -1,5 +1,16 @@
 # KeySwitch Release Notes
 
+## 0.3.2
+
+- Fixed Telegram snippet corruption where `DrumSolo070589` could become
+  `фффmффlф070589` under the Russian input source.
+- Removed synthetic Unicode typing through virtual key `A` from snippet
+  execution.
+- All legacy snippet modes now use layout-independent paste with clipboard
+  restoration.
+- Added regression tests for exact mixed-case text and every legacy mode.
+- 76 automated tests pass.
+
 ## 0.3.1
 
 - Fixed `Ctrl+-` snippet shortcuts triggering an additional single-`Ctrl`

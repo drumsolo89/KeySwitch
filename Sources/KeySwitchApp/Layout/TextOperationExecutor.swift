@@ -26,6 +26,7 @@ struct TextExecutionResult: Equatable {
 struct TextOperationExecutor {
     private let clipboardGuard = ClipboardGuard()
     private let accessibilityTextService = AccessibilityTextService()
+    private let snippetInsertionPlanner = SnippetInsertionPlanner()
 
     func execute(
         _ plan: TextOperationPlan,
@@ -150,10 +151,9 @@ struct TextOperationExecutor {
                     undoRecord: nil
                 )
             }
-            switch insertionMode {
-            case .type:
-                typeText(text, targetProcessIdentifier: targetProcessIdentifier)
-            case .paste, .clipboardFallback:
+            let strategy = snippetInsertionPlanner.strategy(for: insertionMode)
+            switch strategy {
+            case .layoutIndependentPaste:
                 clipboardGuard.pasteTemporaryString(text, restoreAfter: 1.0)
                 Thread.sleep(forTimeInterval: 0.05)
                 postKey(
@@ -164,7 +164,7 @@ struct TextOperationExecutor {
             }
             return TextExecutionResult(
                 executed: true,
-                summary: "Inserted snippet with \(text.count) chars using \(insertionMode.rawValue).",
+                summary: "Inserted snippet with \(text.count) chars using \(strategy.rawValue).",
                 undoRecord: nil
             )
         }
@@ -242,38 +242,4 @@ struct TextOperationExecutor {
         }
     }
 
-    private func typeText(
-        _ text: String,
-        targetProcessIdentifier: pid_t?
-    ) {
-        let source = CGEventSource(stateID: .combinedSessionState)
-        for character in text {
-            let units = Array(String(character).utf16)
-            for keyDown in [true, false] {
-                guard let event = CGEvent(
-                    keyboardEventSource: source,
-                    virtualKey: 0,
-                    keyDown: keyDown
-                ) else {
-                    continue
-                }
-                units.withUnsafeBufferPointer { buffer in
-                    event.keyboardSetUnicodeString(
-                        stringLength: units.count,
-                        unicodeString: buffer.baseAddress!
-                    )
-                }
-                event.setIntegerValueField(
-                    .eventSourceUserData,
-                    value: keySwitchSyntheticEventMarker
-                )
-                if let targetProcessIdentifier {
-                    event.postToPid(targetProcessIdentifier)
-                } else {
-                    event.post(tap: .cghidEventTap)
-                }
-            }
-            Thread.sleep(forTimeInterval: 0.004)
-        }
-    }
 }

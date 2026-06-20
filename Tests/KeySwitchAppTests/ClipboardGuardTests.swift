@@ -29,6 +29,16 @@ func preservesClipboardChangedDuringRestoreDelay() async throws {
     #expect(pasteboard.string(forType: .string) == "user update")
 }
 
+@Test @MainActor
+func preservesMixedCaseSnippetTextExactly() {
+    let pasteboard = makePasteboard()
+    let guardInstance = ClipboardGuard(pasteboard: pasteboard)
+
+    guardInstance.pasteTemporaryString("DrumSolo070589", restoreAfter: 1.0)
+
+    #expect(pasteboard.string(forType: .string) == "DrumSolo070589")
+}
+
 @MainActor
 private func makePasteboard() -> NSPasteboard {
     NSPasteboard(name: NSPasteboard.Name("pro.jarvise.keyswitch.tests.\(UUID().uuidString)"))

@@ -914,10 +914,9 @@ private struct SnippetEditorView: View {
                 }
             }
 
-            Picker("Режим вставки", selection: $draft.insertionMode) {
-                Text("Вставка").tag(SnippetInsertionMode.paste)
-                Text("Печатать").tag(SnippetInsertionMode.type)
-                Text("Буфер обмена с запасным вариантом").tag(SnippetInsertionMode.clipboardFallback)
+            LabeledContent("Режим вставки") {
+                Text("Надежная вставка")
+                    .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -991,6 +990,7 @@ private struct SnippetEditorView: View {
     }
 
     private func save() {
+        draft.insertionMode = .paste
         guard onSave(draft) else { return }
         baseline = draft
     }
