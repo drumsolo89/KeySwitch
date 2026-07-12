@@ -4,6 +4,30 @@ import Testing
 
 @Suite(.serialized)
 struct SelectionClipboardServiceTests {
+    @Test
+    func usesWordSpecificSelectionTiming() {
+        let timings = SelectionClipboardService.selectionTimings(
+            for: "com.microsoft.Word",
+            stepDelay: 0.008,
+            settleDelay: 0
+        )
+
+        #expect(timings.stepDelay == 0.03)
+        #expect(timings.settleDelay == 0.1)
+    }
+
+    @Test
+    func keepsDefaultSelectionTimingForOtherApplications() {
+        let timings = SelectionClipboardService.selectionTimings(
+            for: "com.apple.TextEdit",
+            stepDelay: 0.008,
+            settleDelay: 0
+        )
+
+        #expect(timings.stepDelay == 0.008)
+        #expect(timings.settleDelay == 0)
+    }
+
     @Test @MainActor
     func capturesConvertsAndPastesSelectedText() async throws {
         let pasteboard = InMemoryPasteboardStore()
@@ -72,6 +96,27 @@ struct SelectionClipboardServiceTests {
         #expect(result.executed)
         #expect(pastedText == "привет world!")
         #expect(plan.targetLayout == nil)
+    }
+
+    @Test @MainActor
+    func capturesPreviousWordWithDedicatedWordSelectionAction() throws {
+        let pasteboard = InMemoryPasteboardStore()
+        pasteboard.writeString("original clipboard")
+        var didSelectWord = false
+        let service = SelectionClipboardService(
+            pasteboard: pasteboard,
+            copyTimeout: 0.05,
+            selectionSettleDelay: 0,
+            copyAction: { _ in pasteboard.writeString("ghbdtn") },
+            selectCurrentWordAction: { _ in didSelectWord = true }
+        )
+
+        let capture = try #require(
+            service.capturePreviousWord(targetProcessIdentifier: nil)
+        )
+
+        #expect(didSelectWord)
+        #expect(capture.text == "ghbdtn")
     }
 
     @Test @MainActor
@@ -190,5 +235,37 @@ struct SelectionClipboardServiceTests {
         #expect(!didPaste)
         #expect(didCollapseSelection)
         #expect(pasteboard.readString() == "original clipboard")
+    }
+
+    @Test @MainActor
+    func retriesPreflightAfterTheFirstClipboardMismatch() throws {
+        let pasteboard = InMemoryPasteboardStore()
+        var copyCount = 0
+        var collapseCount = 0
+        var pastedText: String?
+        let service = SelectionClipboardService(
+            pasteboard: pasteboard,
+            copyTimeout: 0.05,
+            selectionStepDelay: 0,
+            copyAction: { _ in
+                copyCount += 1
+                pasteboard.writeString(copyCount == 1 ? "partial" : "ыва")
+            },
+            pasteAction: { _ in pastedText = pasteboard.readString() },
+            collapseSelectionAction: { _ in collapseCount += 1 }
+        )
+        let plan = try LastWordConversionPlanner().planLastWord(
+            from: WordBufferSnapshot(currentWord: "ыва")
+        )
+
+        let result = service.replacePreviousText(
+            using: plan,
+            targetProcessIdentifier: nil
+        )
+
+        #expect(result.executed)
+        #expect(copyCount == 2)
+        #expect(collapseCount == 1)
+        #expect(pastedText == "sdf")
     }
 }

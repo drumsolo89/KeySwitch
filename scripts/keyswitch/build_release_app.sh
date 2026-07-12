@@ -35,18 +35,25 @@ cp "$ICON" "$RESOURCES/AppIcon.icns"
 chmod +x "$MACOS/KeySwitch"
 chmod +x "$HELPERS/KeySwitchUpdater"
 
-xattr -cr "$BUNDLE" 2>/dev/null || true
-xattr -d com.apple.FinderInfo "$BUNDLE" 2>/dev/null || true
-xattr -d 'com.apple.fileprovider.fpfs#P' "$BUNDLE" 2>/dev/null || true
+clean_bundle_metadata() {
+  find "$BUNDLE" -print0 | xargs -0 -n 1 xattr -c 2>/dev/null || true
+  xattr -d com.apple.FinderInfo "$BUNDLE" 2>/dev/null || true
+  xattr -d 'com.apple.fileprovider.fpfs#P' "$BUNDLE" 2>/dev/null || true
+}
+
+clean_bundle_metadata
 if [[ -n "${KEYSWITCH_CODESIGN_IDENTITY:-}" ]]; then
   codesign \
     --force \
+    --deep \
     --options runtime \
     --timestamp \
     --sign "$KEYSWITCH_CODESIGN_IDENTITY" \
     "$HELPERS/KeySwitchUpdater" >/dev/null
+  clean_bundle_metadata
   codesign \
     --force \
+    --deep \
     --options runtime \
     --timestamp \
     --sign "$KEYSWITCH_CODESIGN_IDENTITY" \
@@ -55,11 +62,14 @@ if [[ -n "${KEYSWITCH_CODESIGN_IDENTITY:-}" ]]; then
 elif [[ "${KEYSWITCH_ALLOW_ADHOC:-0}" == "1" ]]; then
   codesign \
     --force \
+    --deep \
     --options runtime \
     --sign - \
     "$HELPERS/KeySwitchUpdater" >/dev/null
+  clean_bundle_metadata
   codesign \
     --force \
+    --deep \
     --options runtime \
     --sign - \
     --entitlements "$APP_DIR/packaging/KeySwitch.entitlements" \
@@ -68,10 +78,12 @@ else
   security unlock-keychain -p '' "$KEYCHAIN"
   codesign \
     --force \
+    --deep \
     --options runtime \
     --keychain "$KEYCHAIN" \
     --sign "$IDENTITY" \
     "$HELPERS/KeySwitchUpdater" >/dev/null
+  clean_bundle_metadata
   codesign \
     --force \
     --options runtime \
@@ -80,8 +92,4 @@ else
     --entitlements "$APP_DIR/packaging/KeySwitch.entitlements" \
     "$BUNDLE" >/dev/null
 fi
-xattr -cr "$BUNDLE" 2>/dev/null || true
-xattr -d com.apple.FinderInfo "$BUNDLE" 2>/dev/null || true
-xattr -d 'com.apple.fileprovider.fpfs#P' "$BUNDLE" 2>/dev/null || true
-
 printf '%s\n' "$BUNDLE"

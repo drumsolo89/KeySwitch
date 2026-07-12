@@ -49,7 +49,9 @@ final class RuntimeCoordinator: ObservableObject {
     private static let upperCaseShortcutOwner = "action.upperCase"
     private static let lowerCaseShortcutOwner = "action.lowerCase"
     private static let toggleCaseShortcutOwner = "action.toggleCase"
+    private static let wordHotkeySettleDelayNanoseconds: UInt64 = 150_000_000
     private var lastUndoTarget: FocusedTextTarget?
+    private var hotkeyRoutingTask: Task<Void, Never>?
 
     init(
         permissionChecker: PermissionChecker = PermissionChecker(),
@@ -82,7 +84,7 @@ final class RuntimeCoordinator: ObservableObject {
         )
         self.hotkeyMonitor.setTriggerModifier(hotkeyRoutingSettings.triggerModifier)
         self.hotkeyMonitor.onDetection = { [weak self] detection in
-            self?.routeHotkeyDetection(detection)
+            self?.scheduleHotkeyDetection(detection)
         }
         self.shortcutRegistrar.onShortcut = { [weak self] ownerId in
             guard let self else {
@@ -596,6 +598,24 @@ final class RuntimeCoordinator: ObservableObject {
         writeDiagnostics()
     }
 
+    private func scheduleHotkeyDetection(_ detection: HotkeyDetection) {
+        hotkeyRoutingTask?.cancel()
+        let shouldSettleWord = activeAppContextProvider.currentContext().activeBundleId
+            == "com.microsoft.Word"
+        let delay = shouldSettleWord
+            ? Self.wordHotkeySettleDelayNanoseconds
+            : 0
+        hotkeyRoutingTask = Task { @MainActor [weak self] in
+            if delay > 0 {
+                try? await Task.sleep(nanoseconds: delay)
+            }
+            guard !Task.isCancelled else {
+                return
+            }
+            self?.routeHotkeyDetection(detection)
+        }
+    }
+
     private func execute(_ routeResult: HotkeyRouteResult) {
         guard routeResult.decision == .routed, routeResult.action?.kind == .convertLastWord else {
             return
@@ -615,18 +635,39 @@ final class RuntimeCoordinator: ObservableObject {
 
         do {
             let targetProcessIdentifier = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let activeBundleIdentifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             let focusedTarget = accessibilityTextService.focusedTarget()
             let clipboardSelection: ClipboardSelectionCapture?
+            let capturedPreviousWord: Bool
             if focusedTarget == nil,
-               hotkeyRoutingSettings.convertSelection,
+               activeBundleIdentifier == "com.microsoft.Word",
                textExecutionMode == .keyboardSimulation,
-               liveTextOperationsEnabled,
-               accessibilityTextService.focusedElementSupportsSelectionCapture() {
-                clipboardSelection = selectionClipboardService.captureSelectedText(
+               liveTextOperationsEnabled {
+                let existingSelection = selectionClipboardService.captureSelectedText(
                     targetProcessIdentifier: targetProcessIdentifier
                 )
+                if let existingSelection {
+                    clipboardSelection = existingSelection
+                    capturedPreviousWord = false
+                } else {
+                    clipboardSelection = selectionClipboardService.capturePreviousWord(
+                        targetProcessIdentifier: targetProcessIdentifier
+                    )
+                    capturedPreviousWord = clipboardSelection != nil
+                }
             } else {
-                clipboardSelection = nil
+                capturedPreviousWord = false
+                if focusedTarget == nil,
+                   hotkeyRoutingSettings.convertSelection,
+                   textExecutionMode == .keyboardSimulation,
+                   liveTextOperationsEnabled,
+                   accessibilityTextService.focusedElementSupportsSelectionCapture() {
+                    clipboardSelection = selectionClipboardService.captureSelectedText(
+                        targetProcessIdentifier: targetProcessIdentifier
+                    )
+                } else {
+                    clipboardSelection = nil
+                }
             }
             if focusedTarget?.resolved.kind == .replaceSelection,
                !hotkeyRoutingSettings.convertSelection {
@@ -640,10 +681,16 @@ final class RuntimeCoordinator: ObservableObject {
             let plan: TextOperationPlan
             let requiresVerifiedKeyboardReplacement: Bool
             if let clipboardSelection {
-                plan = try lastWordPlanner.planText(
-                    clipboardSelection.text,
-                    kind: .replaceSelection
-                )
+                if capturedPreviousWord {
+                    plan = try lastWordPlanner.planLastWord(
+                        from: WordBufferSnapshot(currentWord: clipboardSelection.text)
+                    )
+                } else {
+                    plan = try lastWordPlanner.planText(
+                        clipboardSelection.text,
+                        kind: .replaceSelection
+                    )
+                }
                 requiresVerifiedKeyboardReplacement = false
             } else if let focusedTarget {
                 plan = try lastWordPlanner.planText(
